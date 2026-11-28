@@ -86,6 +86,29 @@
   XCTAssertNotNil([[GMUDefaultClusterIconGenerator alloc] iconForText:@"1" withBucketIndex:0]);
 }
 
+- (void)testDefaultTextColorIsWhite {
+  GMUDefaultClusterIconGenerator *generator = [[GMUDefaultClusterIconGenerator alloc] init];
+  XCTAssertEqualObjects(generator.textColor, [UIColor whiteColor]);
+}
+
+- (void)testSetTextColorCustom {
+  GMUDefaultClusterIconGenerator *generator = [[GMUDefaultClusterIconGenerator alloc] init];
+  generator.textColor = [UIColor blackColor];
+  XCTAssertEqualObjects(generator.textColor, [UIColor blackColor]);
+
+  UIImage *icon = [generator iconForSize:5];
+  XCTAssertNotNil(icon);
+}
+
+- (void)testSetTextColorNilResetsToWhite {
+  GMUDefaultClusterIconGenerator *generator = [[GMUDefaultClusterIconGenerator alloc] init];
+  generator.textColor = [UIColor redColor];
+  XCTAssertEqualObjects(generator.textColor, [UIColor redColor]);
+
+  generator.textColor = nil;
+  XCTAssertEqualObjects(generator.textColor, [UIColor whiteColor]);
+}
+
 - (void)testIconForSizeGeneratorWithBackgroundImages {
   [self setUpGeneratorWithBackgroundImages];
 

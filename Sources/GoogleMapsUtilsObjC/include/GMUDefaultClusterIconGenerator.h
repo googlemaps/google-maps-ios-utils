@@ -60,6 +60,11 @@ NS_ASSUME_NONNULL_BEGIN
                backgroundColors:(NSArray<UIColor *> *)backgroundColors;
 
 /**
+ * Text color to draw cluster counts with. Defaults to white.
+ */
+@property(nonatomic, strong, null_resettable) UIColor *textColor;
+
+/**
  * Generates an icon with the given size.
  */
 - (UIImage *)iconForSize:(NSUInteger)size;
