@@ -93,6 +93,24 @@ static const CLLocationCoordinate2D kCameraPosition = {-35, 151};
   XCTAssertEqual(markers[1].map, _mapView);
 }
 
+- (void)testRenderClustersCalledFromBackgroundDispatchesToMainThread {
+  XCTestExpectation *expectation =
+      [self expectationWithDescription:@"renderClusters dispatched to main thread"];
+  NSMutableArray<id<GMUCluster>> *clusters = [[NSMutableArray<id<GMUCluster>> alloc] init];
+  GMUStaticCluster *cluster1 = [self clusterAroundPosition:kCameraPosition count:10];
+  [clusters addObject:cluster1];
+
+  dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+    [self->_renderer renderClusters:clusters];
+    dispatch_async(dispatch_get_main_queue(), ^{
+      XCTAssertEqual(self->_renderer.markers.count, 1);
+      [expectation fulfill];
+    });
+  });
+
+  [self waitForExpectationsWithTimeout:2.0 handler:nil];
+}
+
 - (void)testRenderClustersWithAnimationAndClearingAllMarkers {
   // Arrange.
   NSMutableArray<id<GMUCluster>> *clusters = [[NSMutableArray<id<GMUCluster>> alloc] init];
