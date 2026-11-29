@@ -278,6 +278,104 @@ static const double kRotation = 45.0;
   XCTAssertNil([renderer getStyleFromStyleMaps:@""]);
 }
 
+- (void)testRenderGeoJSONFeatureWithTitleAndSnippetProperties {
+  CLLocationCoordinate2D position = CLLocationCoordinate2DMake(45.123, 90.456);
+  GMUPoint *point = [[GMUPoint alloc] initWithCoordinate:position];
+  NSDictionary *properties = @{
+    @"title" : @"GeoJSON Marker Title",
+    @"snippet" : @"GeoJSON Marker Snippet"
+  };
+  GMUFeature *feature = [[GMUFeature alloc] initWithGeometry:point
+                                                  identifier:@"feature1"
+                                                  properties:properties
+                                                 boundingBox:nil];
+  GMUGeometryRenderer *renderer = [[GMUGeometryRenderer alloc] initWithMap:_mapView
+                                                                geometries:@[ feature ]];
+  [renderer render];
+  NSArray *mapOverlays = renderer.mapOverlays;
+  XCTAssertEqual(mapOverlays.count, 1);
+  GMSMarker *marker = mapOverlays.firstObject;
+  XCTAssertEqualObjects(marker.title, @"GeoJSON Marker Title");
+  XCTAssertEqualObjects(marker.snippet, @"GeoJSON Marker Snippet");
+  XCTAssertEqual(marker.userData, feature);
+}
+
+- (void)testRenderGeoJSONFeatureWithNameAndDescriptionProperties {
+  CLLocationCoordinate2D position = CLLocationCoordinate2DMake(45.123, 90.456);
+  GMUPoint *point = [[GMUPoint alloc] initWithCoordinate:position];
+  NSDictionary *properties = @{
+    @"name" : @"GeoJSON Name",
+    @"description" : @"GeoJSON Description"
+  };
+  GMUFeature *feature = [[GMUFeature alloc] initWithGeometry:point
+                                                  identifier:@"feature2"
+                                                  properties:properties
+                                                 boundingBox:nil];
+  GMUGeometryRenderer *renderer = [[GMUGeometryRenderer alloc] initWithMap:_mapView
+                                                                geometries:@[ feature ]];
+  [renderer render];
+  NSArray *mapOverlays = renderer.mapOverlays;
+  XCTAssertEqual(mapOverlays.count, 1);
+  GMSMarker *marker = mapOverlays.firstObject;
+  XCTAssertEqualObjects(marker.title, @"GeoJSON Name");
+  XCTAssertEqualObjects(marker.snippet, @"GeoJSON Description");
+  XCTAssertEqual(marker.userData, feature);
+}
+
+- (void)testRenderGeoJSONPolylineAndPolygonWithTitleAndUserData {
+  CLLocationCoordinate2D firstCoordinate = CLLocationCoordinate2DMake(1.234, -3.456);
+  CLLocationCoordinate2D secondCoordinate = CLLocationCoordinate2DMake(5.678, -6.789);
+  GMSMutablePath *path = [[GMSMutablePath alloc] init];
+  [path addCoordinate:firstCoordinate];
+  [path addCoordinate:secondCoordinate];
+  GMULineString *lineString = [[GMULineString alloc] initWithPath:path];
+  GMUFeature *lineFeature = [[GMUFeature alloc] initWithGeometry:lineString
+                                                      identifier:@"line1"
+                                                      properties:@{ @"title" : @"Route 66" }
+                                                     boundingBox:nil];
+
+  GMSMutablePath *polygonPath = [[GMSMutablePath alloc] init];
+  [polygonPath addCoordinate:CLLocationCoordinate2DMake(10, 10)];
+  [polygonPath addCoordinate:CLLocationCoordinate2DMake(20, 10)];
+  [polygonPath addCoordinate:CLLocationCoordinate2DMake(20, 20)];
+  [polygonPath addCoordinate:CLLocationCoordinate2DMake(10, 10)];
+  GMUPolygon *polygon = [[GMUPolygon alloc] initWithPaths:@[ polygonPath ]];
+  GMUFeature *polyFeature = [[GMUFeature alloc] initWithGeometry:polygon
+                                                      identifier:@"poly1"
+                                                      properties:@{ @"name" : @"Central Park" }
+                                                     boundingBox:nil];
+
+  GMUGeometryRenderer *renderer = [[GMUGeometryRenderer alloc] initWithMap:_mapView
+                                                                geometries:@[ lineFeature, polyFeature ]];
+  [renderer render];
+  NSArray *mapOverlays = renderer.mapOverlays;
+  XCTAssertEqual(mapOverlays.count, 2);
+  GMSPolyline *renderedLine = mapOverlays[0];
+  XCTAssertEqualObjects(renderedLine.title, @"Route 66");
+  XCTAssertEqual(renderedLine.userData, lineFeature);
+
+  GMSPolygon *renderedPoly = mapOverlays[1];
+  XCTAssertEqualObjects(renderedPoly.title, @"Central Park");
+  XCTAssertEqual(renderedPoly.userData, polyFeature);
+}
+
+- (void)testRenderPlacemarkUserData {
+  CLLocationCoordinate2D position = CLLocationCoordinate2DMake(45.123, 90.456);
+  GMUPoint *point = [[GMUPoint alloc] initWithCoordinate:position];
+  GMUPlacemark *placemark = [[GMUPlacemark alloc] initWithGeometry:point
+                                                             title:@"Placemark Title"
+                                                           snippet:@"Placemark Snippet"
+                                                             style:nil
+                                                          styleUrl:nil];
+  GMUGeometryRenderer *renderer = [[GMUGeometryRenderer alloc] initWithMap:_mapView
+                                                                geometries:@[ placemark ]];
+  [renderer render];
+  NSArray *mapOverlays = renderer.mapOverlays;
+  XCTAssertEqual(mapOverlays.count, 1);
+  GMSMarker *marker = mapOverlays.firstObject;
+  XCTAssertEqual(marker.userData, placemark);
+}
+
 - (GMUStyle *)styleForTest {
   UIColor *strokeColor = [[UIColor alloc] initWithRed:1.0f green:0.0f blue:0.0f alpha:1.0f];
   UIColor *fillColor = [[UIColor alloc] initWithRed:0.5f green:0.5f blue:0.5f alpha:0.5f];
