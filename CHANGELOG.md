@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.1.3](https://github.com/googlemaps/google-maps-ios-utils/compare/v7.1.2...v7.1.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* cap Maps SDK for iOS below 11.3.0, which requires iOS 17 ([#583](https://github.com/googlemaps/google-maps-ios-utils/issues/583)) ([ab63bea](https://github.com/googlemaps/google-maps-ios-utils/commit/ab63bea4f718d98687eb6663666e544f2ea74e76))
+
 ## [7.1.2](https://github.com/googlemaps/google-maps-ios-utils/compare/v7.1.1...v7.1.2) (2026-10-16)
 
 
