@@ -185,19 +185,46 @@ static NSString *const kStyleMapDefaultState = @"normal";
   }
 }
 
+- (NSString *)titleForContainer:(id<GMUGeometryContainer>)container style:(GMUStyle *)style {
+  if (style.title != nil) {
+    return style.title;
+  }
+  if ([container isKindOfClass:[GMUPlacemark class]]) {
+    return ((GMUPlacemark *)container).title;
+  } else if ([container isKindOfClass:[GMUFeature class]]) {
+    GMUFeature *feature = (GMUFeature *)container;
+    if ([feature.properties[@"title"] isKindOfClass:[NSString class]]) {
+      return (NSString *)feature.properties[@"title"];
+    } else if ([feature.properties[@"name"] isKindOfClass:[NSString class]]) {
+      return (NSString *)feature.properties[@"name"];
+    }
+  }
+  return nil;
+}
+
+- (NSString *)snippetForContainer:(id<GMUGeometryContainer>)container {
+  if ([container isKindOfClass:[GMUPlacemark class]]) {
+    return ((GMUPlacemark *)container).snippet;
+  } else if ([container isKindOfClass:[GMUFeature class]]) {
+    GMUFeature *feature = (GMUFeature *)container;
+    if ([feature.properties[@"snippet"] isKindOfClass:[NSString class]]) {
+      return (NSString *)feature.properties[@"snippet"];
+    } else if ([feature.properties[@"description"] isKindOfClass:[NSString class]]) {
+      return (NSString *)feature.properties[@"description"];
+    }
+  }
+  return nil;
+}
+
 - (void)renderPoint:(GMUPoint *)point
           container:(id<GMUGeometryContainer>)container
               style:(GMUStyle *)style {
   CLLocationCoordinate2D coordinate = point.coordinate;
   GMSMarker *marker = [GMSMarker markerWithPosition:coordinate];
   marker.tappable = true;
-  if ([container isKindOfClass:[GMUPlacemark class]]) {
-    GMUPlacemark *placemark = container;
-    marker.title = style.title ?: placemark.title;
-    marker.snippet = placemark.snippet;
-  } else {
-    marker.title = style.title;
-  }
+  marker.title = [self titleForContainer:container style:style];
+  marker.snippet = [self snippetForContainer:container];
+  marker.userData = container;
   if (style.anchor.x && style.anchor.y) {
     marker.groundAnchor = style.anchor;
   }
@@ -237,10 +264,8 @@ static NSString *const kStyleMapDefaultState = @"normal";
   if (style.strokeColor) {
     line.strokeColor = style.strokeColor;
   }
-  if ([container isKindOfClass:[GMUPlacemark class]]) {
-    GMUPlacemark *placemark = container;
-    line.title = placemark.title;
-  }
+  line.title = [self titleForContainer:container style:style];
+  line.userData = container;
   line.tappable = true;
   line.map = _map;
   [_mapOverlays addObject:line];
@@ -273,17 +298,15 @@ static NSString *const kStyleMapDefaultState = @"normal";
   if (holes.count) {
     poly.holes = holes;
   }
-  if ([container isKindOfClass:[GMUPlacemark class]]) {
-    GMUPlacemark *placemark = container;
-    poly.title = placemark.title;
-  }
+  poly.title = [self titleForContainer:container style:style];
+  poly.userData = container;
   poly.tappable = true;
   poly.map = _map;
   [_mapOverlays addObject:poly];
 }
 
 - (void)renderGroundOverlay:(GMUGroundOverlay *)overlay
-                  placemark:(GMUPlacemark *)placemark
+                  placemark:(id<GMUGeometryContainer>)placemark
                       style:(GMUStyle *)style {
   CLLocationCoordinate2D northEast = overlay.northEast;
   CLLocationCoordinate2D southWest = overlay.southWest;
@@ -306,6 +329,8 @@ static NSString *const kStyleMapDefaultState = @"normal";
   groundOverlay.tappable = true;
   groundOverlay.zIndex = overlay.zIndex;
   groundOverlay.bearing = overlay.rotation;
+  groundOverlay.title = [self titleForContainer:placemark style:style];
+  groundOverlay.userData = placemark;
   __weak GMSGroundOverlay *weakGroundOverlay = groundOverlay;
   __weak GMSMapView *weakMap = _map;
   dispatch_async(_queue, ^{
