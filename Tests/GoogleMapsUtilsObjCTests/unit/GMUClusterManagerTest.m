@@ -132,6 +132,23 @@ static const double kCameraZoom = 10.0;
   [_clusterManager cluster];
 }
 
+- (void)testClusterCalledFromBackgroundDispatchesToMainThread {
+  XCTestExpectation *expectation =
+      [self expectationWithDescription:@"cluster called on main thread"];
+  NSArray<id<GMUCluster>> *clusters = @[ OCMProtocolMock(@protocol(GMUCluster)) ];
+  [[[_algorithm expect] andReturn:clusters] clustersAtZoom:kCameraZoom];
+  [[[_renderer expect] andDo:^(NSInvocation *invocation) {
+    XCTAssertTrue([NSThread isMainThread]);
+    [expectation fulfill];
+  }] renderClusters:clusters];
+
+  dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+    [self->_clusterManager cluster];
+  });
+
+  [self waitForExpectationsWithTimeout:2.0 handler:nil];
+}
+
 - (void)testCameraChangedReclusterRequested {
   // Arrange.
   NSArray<id<GMUCluster>> *clusters = @[ OCMProtocolMock(@protocol(GMUCluster)) ];

@@ -94,6 +94,12 @@ static const double kGMUClusterWaitIntervalSeconds = 0.2;
 }
 
 - (void)cluster {
+  if (![NSThread isMainThread]) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [self cluster];
+    });
+    return;
+  }
   NSUInteger integralZoom = (NSUInteger)floorf(_mapView.camera.zoom + 0.5f);
   NSArray<id<GMUCluster>> *clusters = [_algorithm clustersAtZoom:integralZoom];
   [_renderer renderClusters:clusters];
