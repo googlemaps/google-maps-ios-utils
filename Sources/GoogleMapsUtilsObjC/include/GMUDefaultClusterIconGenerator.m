@@ -33,6 +33,7 @@ static NSArray<UIColor *> *kGMUBucketBackgroundColors;
   NSArray<NSNumber *> *_buckets;
   NSArray<UIImage *> *_backgroundImages;
   NSArray<UIColor *> *_backgroundColors;
+  UIColor *_textColor;
 }
 
 + (void)initialize {
@@ -50,8 +51,20 @@ static NSArray<UIColor *> *kGMUBucketBackgroundColors;
     _iconCache = [[NSCache alloc] init];
     _buckets = @[ @10, @50, @100, @200, @1000 ];
     _backgroundColors = [kGMUBucketBackgroundColors copy];
+    _textColor = [UIColor whiteColor];
   }
   return self;
+}
+
+- (UIColor *)textColor {
+  return _textColor ?: [UIColor whiteColor];
+}
+
+- (void)setTextColor:(UIColor *)textColor {
+  if (_textColor != textColor && ![_textColor isEqual:textColor]) {
+    _textColor = textColor ?: [UIColor whiteColor];
+    [_iconCache removeAllObjects];
+  }
 }
 
 - (instancetype)initWithBuckets:(NSArray<NSNumber *> *)buckets
@@ -157,7 +170,7 @@ static NSArray<UIColor *> *kGMUBucketBackgroundColors;
     NSDictionary *attributes = @{
       NSFontAttributeName : font,
       NSParagraphStyleAttributeName : paragraphStyle,
-      NSForegroundColorAttributeName : [UIColor whiteColor]
+      NSForegroundColorAttributeName : self.textColor
     };
     CGSize textSize = [text sizeWithAttributes:attributes];
     CGRect textRect = CGRectInset(rect, (rect.size.width - textSize.width) / 2,
@@ -181,7 +194,7 @@ static NSArray<UIColor *> *kGMUBucketBackgroundColors;
   NSDictionary *attributes = @{
     NSFontAttributeName : font,
     NSParagraphStyleAttributeName : paragraphStyle,
-    NSForegroundColorAttributeName : [UIColor whiteColor]
+    NSForegroundColorAttributeName : self.textColor
   };
   CGSize textSize = [text sizeWithAttributes:attributes];
 
@@ -199,7 +212,7 @@ static NSArray<UIColor *> *kGMUBucketBackgroundColors;
     CGContextFillEllipseInRect(ctx.CGContext, rect);
 
     // Draw text.
-    [[UIColor whiteColor] set];
+    [self.textColor set];
     CGRect textRect = CGRectInset(rect, (rect.size.width - textSize.width) / 2,
                                   (rect.size.height - textSize.height) / 2);
     [text drawInRect:CGRectIntegral(textRect) withAttributes:attributes];
