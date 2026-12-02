@@ -201,4 +201,43 @@ class GMUKMLParserTest: XCTestCase {
     XCTAssertEqual(placemark.snippet, "A Placemark for testing purposes.")
     XCTAssertEqual(placemark.styleUrl, "#exampleStyle")
   }
+
+  func testParseStyleWithHexAndHashColors() {
+    let kmlString = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <kml xmlns="http://www.opengis.net/kml/2.2">
+      <Style id="hexStyle">
+        <LineStyle>
+          <color>#01aafb</color>
+        </LineStyle>
+        <PolyStyle>
+          <color>#ff0000ff</color>
+        </PolyStyle>
+      </Style>
+      <Style id="shortHexStyle">
+        <LineStyle>
+          <color>01aafb</color>
+        </LineStyle>
+        <PolyStyle>
+          <color>invalidColor</color>
+        </PolyStyle>
+      </Style>
+    </kml>
+    """
+    let data = kmlString.data(using: .utf8)!
+    let parser = GMUKMLParser(data: data)
+    parser.parse()
+    XCTAssertEqual(parser.styles.count, 2)
+
+    let hexStyle = findStyleWithName("#hexStyle", in: parser.styles)
+    // 01aafb in aabbggrr format: alpha = 1.0, blue = 0x01/255, green = 0xaa/255, red = 0xfb/255
+    let expectedHexStroke = UIColor(red: CGFloat(0xfb) / 255.0, green: CGFloat(0xaa) / 255.0, blue: CGFloat(0x01) / 255.0, alpha: 1.0)
+    let expectedHexFill = UIColor(red: 1.0, green: 0.0, blue: 0.0, alpha: 1.0)
+    XCTAssertEqual(hexStyle.strokeColor, expectedHexStroke)
+    XCTAssertEqual(hexStyle.fillColor, expectedHexFill)
+
+    let shortHexStyle = findStyleWithName("#shortHexStyle", in: parser.styles)
+    XCTAssertEqual(shortHexStyle.strokeColor, expectedHexStroke)
+    XCTAssertNil(shortHexStyle.fillColor)
+  }
 }

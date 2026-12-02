@@ -315,13 +315,28 @@ typedef NS_OPTIONS(NSUInteger, GMUParserState) {
 }
 
 - (UIColor *)colorFromString:(NSString *)string {
-  unsigned long long color;
-  NSScanner *scanner = [NSScanner scannerWithString:string];
-  [scanner scanHexLongLong:&color];
-  CGFloat alpha = ((CGFloat)((color >> 24) & 0xff)) / 255;
-  CGFloat blue = ((CGFloat)((color >> 16) & 0xff)) / 255;
-  CGFloat green = ((CGFloat)((color >> 8) & 0xff)) / 255;
-  CGFloat red = ((CGFloat)(color & 0xff)) / 255;
+  NSString *trimmed =
+      [string stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  if ([trimmed hasPrefix:@"#"]) {
+    trimmed = [trimmed substringFromIndex:1];
+  }
+  if (trimmed.length == 0) {
+    return nil;
+  }
+  unsigned long long color = 0;
+  NSScanner *scanner = [NSScanner scannerWithString:trimmed];
+  if (![scanner scanHexLongLong:&color] || ![scanner isAtEnd]) {
+    return nil;
+  }
+  CGFloat alpha;
+  if (trimmed.length <= 6) {
+    alpha = 1.0;
+  } else {
+    alpha = ((CGFloat)((color >> 24) & 0xff)) / 255.0;
+  }
+  CGFloat blue = ((CGFloat)((color >> 16) & 0xff)) / 255.0;
+  CGFloat green = ((CGFloat)((color >> 8) & 0xff)) / 255.0;
+  CGFloat red = ((CGFloat)(color & 0xff)) / 255.0;
   return [UIColor colorWithRed:red green:green blue:blue alpha:alpha];
 }
 
@@ -334,6 +349,9 @@ typedef NS_OPTIONS(NSUInteger, GMUParserState) {
  * @return The randomly generated color.
  */
 - (UIColor *)randomColorFromColor:(UIColor *)color {
+  if (color == nil) {
+    return nil;
+  }
   CGFloat red, green, blue, alpha;
   [color getRed:&red green:&green blue:&blue alpha:&alpha];
   red = ((CGFloat)arc4random_uniform((int)(red * 255))) / 255.0;
