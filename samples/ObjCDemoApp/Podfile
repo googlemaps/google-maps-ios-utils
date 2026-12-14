@@ -1,5 +1,5 @@
 source 'https://cdn.cocoapods.org/'
-platform :ios, '16.0'
+platform :ios, '17.0'
 
 target 'ObjCDemoApp' do
   use_frameworks!
