@@ -1,5 +1,16 @@
 # Changelog
 
+## [8.0.0](https://github.com/googlemaps/google-maps-ios-utils/compare/v7.1.3...v8.0.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* Minimum deployment target raised from iOS 16.0 to iOS 17.0. Apps still deploying to iOS 16 should stay on 7.1.x (which caps Maps SDK below 11.3.0).
+
+### Features
+
+* raise minimum deployment target to iOS 17 for Maps SDK 11.3.0+ ([#591](https://github.com/googlemaps/google-maps-ios-utils/issues/591)) ([045e0db](https://github.com/googlemaps/google-maps-ios-utils/commit/045e0dbb41f2d8b4659647cc6796877f73aebaac))
+
 ## [7.1.3](https://github.com/googlemaps/google-maps-ios-utils/compare/v7.1.2...v7.1.3) (2026-11-30)
 
 
