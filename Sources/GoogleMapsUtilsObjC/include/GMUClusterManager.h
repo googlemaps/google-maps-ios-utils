@@ -128,8 +128,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  * Called to arrange items into groups.
- * - This method will be automatically invoked when the map's zoom level changes.
- * - Manually invoke this method when new items have been added to rearrange items.
+ * - This method will be automatically invoked on the main thread when the map's zoom level changes.
+ * - Manually invoke this method when new items have been added to rearrange items. If invoked
+ *   from a background queue, execution will automatically be dispatched to the main thread
+ *   to ensure UIKit thread safety.
  */
 - (void)cluster;
 
