@@ -43,6 +43,25 @@ static NSString *const kGMUGeometryCollectionValue = @"GeometryCollection";
 static NSString *const kGMUGeometryRegex =
     @"^(Point|MultiPoint|LineString|MultiLineString|Polygon|MultiPolygon|GeometryCollection)$";
 
+/**
+ * Returns whether the object is a JSON number. NSJSONSerialization also represents true and false
+ * as NSNumber, so booleans are excluded explicitly.
+ */
+static BOOL GMUIsNumber(id object) {
+  return [object isKindOfClass:[NSNumber class]] &&
+         CFGetTypeID((__bridge CFTypeRef)object) != CFBooleanGetTypeID();
+}
+
+/**
+ * Returns whether the object is a GeoJSON position: an array of at least two numbers.
+ */
+static BOOL GMUIsValidPosition(id position) {
+  if (![position isKindOfClass:[NSArray class]] || [position count] < 2) {
+    return NO;
+  }
+  return GMUIsNumber(position[0]) && GMUIsNumber(position[1]);
+}
+
 @implementation GMUGeoJSONParser {
   /**
    * The data object containing the GeoJSON to be parsed.
@@ -136,7 +155,7 @@ static NSString *const kGMUGeometryRegex =
     return;
   }
   NSString *type = [_JSONDict objectForKey:kGMUTypeMember];
-  if (type == nil) {
+  if (![type isKindOfClass:[NSString class]]) {
     return;
   }
   GMUFeature *feature;
@@ -162,10 +181,23 @@ static NSString *const kGMUGeometryRegex =
 }
 
 - (GMUFeature *)featureFromDict:(NSDictionary *)feature {
+  if (![feature isKindOfClass:[NSDictionary class]]) {
+    return nil;
+  }
   id<GMUGeometry> geometry;
-  NSString *identifier = [feature objectForKey:kGMUIdMember];
+  // A GeoJSON id is a string or a number; anything else is ignored.
+  id identifierValue = [feature objectForKey:kGMUIdMember];
+  NSString *identifier;
+  if ([identifierValue isKindOfClass:[NSString class]]) {
+    identifier = identifierValue;
+  } else if (GMUIsNumber(identifierValue)) {
+    identifier = [identifierValue stringValue];
+  }
   GMSCoordinateBounds *boundingBox;
   NSDictionary *properties = [feature objectForKey:kGMUPropertiesMember];
+  if (![properties isKindOfClass:[NSDictionary class]]) {
+    properties = nil;
+  }
   if ([feature objectForKey:kGMUGeometryMember]) {
     geometry = [self geometryFromDict:[feature objectForKey:kGMUGeometryMember]];
   }
@@ -189,7 +221,13 @@ static NSString *const kGMUGeometryRegex =
     _boundingBox = [self boundingBoxFromCoordinates:[features objectForKey:kGMUBoundingBoxMember]];
   }
   NSArray<NSDictionary *> *geoJSONFeatures = [features objectForKey:kGMUFeaturesMember];
+  if (![geoJSONFeatures isKindOfClass:[NSArray class]]) {
+    return parsedFeatures;
+  }
   for (NSDictionary *feature in geoJSONFeatures) {
+    if (![feature isKindOfClass:[NSDictionary class]]) {
+      continue;
+    }
     if ([[feature objectForKey:kGMUTypeMember] isEqual:kGMUFeatureValue]) {
       GMUFeature *parsedFeature = [self featureFromDict:feature];
       if (parsedFeature) {
@@ -204,9 +242,17 @@ static NSString *const kGMUGeometryRegex =
  * Creates a GMSCoordinateBounds object from a set of coordinates.
  *
  * @param coordinates The coordinates for the bounding box in the order west, south, east, north.
- * @return A bounding box with the specified coordinates.
+ * @return A bounding box with the specified coordinates, or nil if they are malformed.
  */
 - (GMSCoordinateBounds *)boundingBoxFromCoordinates:(NSArray *)coordinates {
+  if (![coordinates isKindOfClass:[NSArray class]] || coordinates.count < 4) {
+    return nil;
+  }
+  for (NSUInteger i = 0; i < 4; i++) {
+    if (!GMUIsNumber(coordinates[i])) {
+      return nil;
+    }
+  }
   CLLocationCoordinate2D southWest =
       CLLocationCoordinate2DMake([coordinates[1] doubleValue], [coordinates[0] doubleValue]);
   CLLocationCoordinate2D northEast =
@@ -215,7 +261,13 @@ static NSString *const kGMUGeometryRegex =
 }
 
 - (id<GMUGeometry>)geometryFromDict:(NSDictionary *)dict {
+  if (![dict isKindOfClass:[NSDictionary class]]) {
+    return nil;
+  }
   NSString *geometryType = [dict objectForKey:kGMUTypeMember];
+  if (![geometryType isKindOfClass:[NSString class]]) {
+    return nil;
+  }
   NSArray *geometryArray;
   if ([geometryType isEqual:kGMUGeometryCollectionValue]) {
     geometryArray = [dict objectForKey:kGMUGeometriesMember];
@@ -244,6 +296,9 @@ static NSString *const kGMUGeometryRegex =
 
 - (id<GMUGeometry>)geometryWithGeometryType:(NSString *)geometryType
                               geometryArray:(NSArray *)geometryArray {
+  if (![geometryArray isKindOfClass:[NSArray class]]) {
+    return nil;
+  }
   if ([geometryType isEqual:kGMUPointValue]) {
     return [self pointWithCoordinate:geometryArray];
   } else if ([geometryType isEqual:kGMUMultiPointValue]) {
@@ -263,39 +318,60 @@ static NSString *const kGMUGeometryRegex =
 }
 
 - (GMUPoint *)pointWithCoordinate:(NSArray *)coordinate {
+  if (!GMUIsValidPosition(coordinate)) {
+    return nil;
+  }
   return [[GMUPoint alloc] initWithCoordinate:[self locationFromCoordinate:coordinate].coordinate];
 }
 
 - (GMUGeometryCollection *)multiPointWithCoordinates:(NSArray *)coordinates {
   NSMutableArray<GMUPoint *> *points = [[NSMutableArray alloc] init];
   for (NSArray *coordinate in coordinates) {
-    [points addObject:[self pointWithCoordinate:coordinate]];
+    GMUPoint *point = [self pointWithCoordinate:coordinate];
+    if (point == nil) {
+      return nil;
+    }
+    [points addObject:point];
   }
   return [[GMUGeometryCollection alloc] initWithGeometries:points];
 }
 
 - (GMULineString *)lineStringWithCoordinates:(NSArray *)coordinates {
   GMSPath *path = [self pathFromCoordinateArray:coordinates];
+  if (path == nil) {
+    return nil;
+  }
   return [[GMULineString alloc] initWithPath:path];
 }
 
 - (GMUGeometryCollection *)multiLineStringWithCoordinates:(NSArray *)coordinates {
   NSMutableArray<GMULineString *> *lineStrings = [[NSMutableArray alloc] init];
   for (NSArray *coordinate in coordinates) {
-    [lineStrings addObject:[self lineStringWithCoordinates:coordinate]];
+    GMULineString *lineString = [self lineStringWithCoordinates:coordinate];
+    if (lineString == nil) {
+      return nil;
+    }
+    [lineStrings addObject:lineString];
   }
   return [[GMUGeometryCollection alloc] initWithGeometries:lineStrings];
 }
 
 - (GMUPolygon *)polygonWithCoordinates:(NSArray *)coordinates {
   NSArray<GMSPath *> *pathArray = [self pathArrayFromCoordinateArrays:coordinates];
+  if (pathArray == nil) {
+    return nil;
+  }
   return [[GMUPolygon alloc] initWithPaths:pathArray];
 }
 
 - (GMUGeometryCollection *)multiPolygonWithCoordinates:(NSArray *)coordinates {
   NSMutableArray<GMUPolygon *> *polygons = [[NSMutableArray alloc] init];
   for (NSArray *coordinate in coordinates) {
-    [polygons addObject:[self polygonWithCoordinates:coordinate]];
+    GMUPolygon *polygon = [self polygonWithCoordinates:coordinate];
+    if (polygon == nil) {
+      return nil;
+    }
+    [polygons addObject:polygon];
   }
   return [[GMUGeometryCollection alloc] initWithGeometries:polygons];
 }
@@ -316,18 +392,42 @@ static NSString *const kGMUGeometryRegex =
                                     longitude:[coordinate[0] doubleValue]];
 }
 
+/**
+ * Creates a path from an array of positions.
+ *
+ * @return The path, or nil if the array or any position in it is malformed.
+ */
 - (GMSPath *)pathFromCoordinateArray:(NSArray<NSArray *> *)coordinates {
+  if (![coordinates isKindOfClass:[NSArray class]]) {
+    return nil;
+  }
   GMSMutablePath *path = [[GMSMutablePath alloc] init];
   for (NSArray *coordinate in coordinates) {
+    if (!GMUIsValidPosition(coordinate)) {
+      return nil;
+    }
     [path addCoordinate:[self locationFromCoordinate:coordinate].coordinate];
   }
   return path;
 }
 
+/**
+ * Creates the paths of a polygon from an array of rings.
+ *
+ * @return The paths, or nil if the array or any ring in it is malformed. A malformed ring is not
+ * skipped, because the first path is the outer boundary and the rest are holes.
+ */
 - (NSArray<GMSPath *> *)pathArrayFromCoordinateArrays:(NSArray<NSArray *> *)coordinates {
+  if (![coordinates isKindOfClass:[NSArray class]]) {
+    return nil;
+  }
   NSMutableArray<GMSPath *> *parsedPaths = [[NSMutableArray alloc] init];
   for (NSArray<NSArray *> *coordinateArray in coordinates) {
-    [parsedPaths addObject:[self pathFromCoordinateArray:coordinateArray]];
+    GMSPath *path = [self pathFromCoordinateArray:coordinateArray];
+    if (path == nil) {
+      return nil;
+    }
+    [parsedPaths addObject:path];
   }
   return parsedPaths;
 }
