@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.0.1](https://github.com/googlemaps/google-maps-ios-utils/compare/v8.0.0...v8.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* validate GeoJSON types and array lengths in GMUGeoJSONParser ([#593](https://github.com/googlemaps/google-maps-ios-utils/issues/593)) ([a0163a1](https://github.com/googlemaps/google-maps-ios-utils/commit/a0163a195c47eacebe11af6876a8a245e89f5f19))
+
 ## [8.0.0](https://github.com/googlemaps/google-maps-ios-utils/compare/v7.1.3...v8.0.0) (2026-12-14)
 
 
