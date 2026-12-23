@@ -91,6 +91,12 @@ static const double kGMUAnimationDuration = 0.5;  // seconds.
 #pragma mark GMUClusterRenderer
 
 - (void)renderClusters:(NSArray<id<GMUCluster>> *)clusters {
+  if (![NSThread isMainThread]) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [self renderClusters:clusters];
+    });
+    return;
+  }
   [_renderedClusters removeAllObjects];
   [_renderedClusterItems removeAllObjects];
 
@@ -184,6 +190,12 @@ static const double kGMUAnimationDuration = 0.5;  // seconds.
 // Called when camera is changed to reevaluate if new clusters need to be displayed because
 // they become visible.
 - (void)update {
+  if (![NSThread isMainThread]) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [self update];
+    });
+    return;
+  }
   [self addOrUpdateClusters:_clusters animated:NO];
 }
 
